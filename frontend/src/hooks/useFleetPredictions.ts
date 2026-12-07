@@ -7,6 +7,12 @@ import {
   RulHistogramBin,
 } from '../types/prediction';
 import { ApiError } from '../types/api';
+import {
+  buildTimestampedFilename,
+  downloadCsvFile,
+  downloadJsonFile,
+  getIsoTimestamp,
+} from '../lib/exportUtils';
 
 const TOTAL_BENCHMARK_ENGINES = 100;
 const GLOBAL_CONCURRENCY_LIMIT = 4;
@@ -130,15 +136,6 @@ function stopElapsedTimer() {
     clearInterval(moduleStore.timerId);
     moduleStore.timerId = null;
   }
-}
-
-/**
- * CSV field escaping helper ensuring quotes, line breaks, and commas are properly escaped.
- */
-function escapeCsv(val: unknown): string {
-  if (val === null || val === undefined) return '""';
-  const str = String(val).replace(/"/g, '""');
-  return `"${str}"`;
 }
 
 export interface UseFleetPredictionsResult {
@@ -569,7 +566,7 @@ export function useFleetPredictions(): UseFleetPredictionsResult {
     notifyListeners();
   }, [cancelFleetEvaluation]);
 
-  // Native CSV export helper (Zero third-party dependencies)
+  // Native CSV export helper delegating to shared zero-dependency export utility
   const exportToCsv = useCallback((customFilename?: string): boolean => {
     const evaluatedItems: FleetPredictionItem[] = [];
     moduleStore.predictions.forEach((item) => {
@@ -596,42 +593,29 @@ export function useFleetPredictions(): UseFleetPredictionsResult {
       'Error Details',
     ];
 
-    const rows: string[] = [headers.map(escapeCsv).join(',')];
-
-    evaluatedItems.forEach((item) => {
-      const row = [
-        item.engineId,
-        item.totalCycles,
-        item.windowStartCycle,
-        item.windowEndCycle,
-        item.predictedRul !== null ? item.predictedRul : '',
-        item.status,
-        item.evaluatedAt || '',
-        item.error || '',
-      ];
-      rows.push(row.map(escapeCsv).join(','));
-    });
-
-    const csvContent = '\uFEFF' + rows.join('\r\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
+    const rows = evaluatedItems.map((item) => [
+      item.engineId,
+      item.totalCycles,
+      item.windowStartCycle,
+      item.windowEndCycle,
+      item.predictedRul !== null ? item.predictedRul : '',
+      item.status,
+      item.evaluatedAt || '',
+      item.error || '',
+    ]);
 
     const filename =
-      customFilename ||
-      `turboguard_fleet_predictions_${new Date().toISOString().slice(0, 10)}.csv`;
+      customFilename || buildTimestampedFilename('turboguard_fleet_predictions', 'csv');
 
-    link.setAttribute('href', url);
-    link.setAttribute('download', filename);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-
-    return true;
+    return downloadCsvFile({
+      headers,
+      rows,
+      filename,
+      includeBom: true,
+    });
   }, []);
 
-  // Native JSON export helper (Zero third-party dependencies)
+  // Native JSON export helper delegating to shared zero-dependency export utility
   const exportToJson = useCallback((customFilename?: string): boolean => {
     const evaluatedItems: FleetPredictionItem[] = [];
     moduleStore.predictions.forEach((item) => {
@@ -653,29 +637,16 @@ export function useFleetPredictions(): UseFleetPredictionsResult {
       modelArtifact: 'models/stacked_lstm_fd001.keras',
       totalBenchmarkEngines: TOTAL_BENCHMARK_ENGINES,
       evaluatedEnginesCount: evaluatedItems.length,
-      exportTimestampClientLocal: new Date().toISOString(),
+      exportTimestampClientLocal: getIsoTimestamp(),
       disclaimer:
         'Dimensionless simulation cycles from NASA C-MAPSS FD001 run-to-failure benchmark. Not for operational flight dispatch.',
       predictions: evaluatedItems,
     };
 
-    const jsonContent = JSON.stringify(exportPayload, null, 2);
-    const blob = new Blob([jsonContent], { type: 'application/json;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-
     const filename =
-      customFilename ||
-      `turboguard_fleet_predictions_${new Date().toISOString().slice(0, 10)}.json`;
+      customFilename || buildTimestampedFilename('turboguard_fleet_predictions', 'json');
 
-    link.setAttribute('href', url);
-    link.setAttribute('download', filename);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-
-    return true;
+    return downloadJsonFile(exportPayload, filename);
   }, []);
 
   const predictions = useMemo(() => {

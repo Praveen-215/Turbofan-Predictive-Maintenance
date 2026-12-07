@@ -70,3 +70,6 @@ Thumbs.db
 *.log
 *.tmp
 *.temp
+
+# Vite cache
+frontend/.vite/
