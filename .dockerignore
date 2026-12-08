@@ -1,0 +1,38 @@
+# Version control, local environments, OS metadata, and runtime sockets
+.git
+.gitignore
+.venv
+venv
+.pytest_cache
+.DS_Store
+**/.DS_Store
+kernel-ipc-*
+.env
+.env.*
+*.log
+
+# Python bytecode and caches
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+
+# Frontend, notebooks, documentation, and local scratch artifacts
+frontend/
+notebooks/
+outputs/
+reports/
+scratch/
+README.md
+
+# Backend test suite (not required in runtime container)
+backend/tests/
+
+# Raw datasets: exclude all files except the two FD001 runtime files
+data/*
+!data/raw/
+data/raw/*
+!data/raw/CMaps/
+data/raw/CMaps/*
+!data/raw/CMaps/test_FD001.txt
+!data/raw/CMaps/RUL_FD001.txt

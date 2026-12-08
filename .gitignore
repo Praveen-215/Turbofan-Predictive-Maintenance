@@ -24,9 +24,12 @@ kernel-ipc-*
 # Duplicate execution artifacts inside notebooks
 notebooks/models/
 
-# Raw Datasets (Kept locally for training/testing, excluded from Git tracking)
-data/raw/
-data/raw/**
+# Raw Datasets (track only FD001 runtime files)
+data/raw/*
+!data/raw/CMaps/
+data/raw/CMaps/*
+!data/raw/CMaps/test_FD001.txt
+!data/raw/CMaps/RUL_FD001.txt
 
 # Secrets, Environment Variables & Credentials
 .env
